@@ -1,16 +1,16 @@
 # docker-conman
 
-A docker container to run [dun/conmain](https://github.com/dun/conman).
+A docker container to run [dun/conman](https://github.com/dun/conman).
 
 Image hosted at: `ghcr.io/jchonig/conman`
 
-# Usage
+## Usage
 
 ### docker-compose
 
 Compatible with docker-compose
 
-```
+```yaml
 ---
 services:
   conman:
@@ -20,44 +20,61 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=Europe/London
-    privileged: true	# When mounting /dev
+    privileged: true  # When mounting /dev
     volumes:
-	  - PATHTO/config:/config
-	  - PATHTO/logs:/logs
-      - /dev:/dev		# Optional
-      - /run/udev:/run/udev:ro # Optional
-	expose:
-	  - 7980
+      - PATHTO/config:/config
+      - PATHTO/logs:/logs
+      - /dev:/dev  # Optional
+      - /run/udev:/run/udev:ro  # Optional
+    expose:
+      - 7890
     devices:
       - /dev/ttyUSB00:/dev/ttyUSB00
     restart: unless-stopped
 ```
 
+## Parameters
 
-# Parameters
-
-## Environment Variables (-e)
+### Environment Variables (-e)
 
 | Env       | Function                                      |
-| ---       | --------                                      |
+| --------- | --------------------------------------------- |
 | PUID=1000 | for UserID - Set to UID that will run conman  |
 | PGID=1000 | for GroupID - Set to GID that will run conman |
 | TZ=UTC    | Specify a timezone to use EG UTC              |
 
-## Volume Mappings (-v)
+### Volume Mappings (-v)
 
-| Volume    | Function                                                             |
-|-----------|----------------------------------------------------------------------|
-| /config   | This directory will contain conman.conf                              |
-| /logs     | This directory is for storing logfiles                               |
-| /dev      | For direct access to device entries (if they don't exist at startup) |
-| /run/udev | ""                                                                      |
+| Volume    | Function                                          |
+| --------- | ------------------------------------------------- |
+| /config   | This directory will contain conman.conf           |
+| /logs     | This directory is for storing logfiles            |
+| /dev      | Direct access to devices that appear after start  |
+| /run/udev | Same as /dev                                      |
 
-# Application Setup
+## Application Setup
 
-  + If /config/conman.conf does not exist, the default configuration
-    file will be installed
-  + Map any serial devices into the container or mount /dev into the container
+- If /config/conman.conf does not exist, the default configuration
+  file will be installed
+- Map any serial devices into the container or mount /dev into the
+  container
 
-# TODO
-  + [ ] Pass logrotate parameters as ENV variables?
+## Updates and security
+
+- [Renovate](https://docs.renovatebot.com) opens pull requests for new
+  base images (the lsiobase image is pinned by digest, so each rebuild
+  of it is a pull request) and GitHub Actions versions. CI builds
+  those pull requests but doesn't publish an image for Renovate's
+  branches.
+- The weekly scheduled build only builds and pushes when the published
+  image has Ubuntu package updates; the image runs `apt-get upgrade`
+  when it is built. Run the Build and Push workflow by hand with
+  `force` to push anyway.
+- A scan runs [Trivy](https://trivy.dev) daily, and after each build
+  from `main`, on the published image, and reports fixable HIGH and
+  CRITICAL vulnerabilities in the repository's Security tab. The scan
+  fails while any are found; a rebuild fixes them.
+
+## TODO
+
+- [ ] Pass logrotate parameters as ENV variables?
