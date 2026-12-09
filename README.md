@@ -61,6 +61,12 @@ services:
   file will be installed
 - Map any serial devices into the container or mount /dev into the
   container
+- conmand is restarted when /config/conman.conf changes, and when a
+  console's serial device is present but conmand doesn't have it
+  open. conmand gives up on a device that goes away, and drops a
+  console whose device is missing when it starts, so this reconnects
+  a USB serial adapter that is unplugged or re-enumerated. Devices are
+  checked when they appear in /dev and every 60 seconds.
 
 ## Updates and security
 
