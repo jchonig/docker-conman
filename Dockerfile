@@ -1,6 +1,22 @@
-FROM lsiobase/ubuntu:noble@sha256:4c2d74092d4a5b404233a4bf567ef63f5088e4c1e9e113e71635dc3a63adc882
+FROM lsiobase/alpine:3.24@sha256:a57dfeed7fa7f1c4ae4586fc6ec694bd8d05e5874ed6e8cb77cc245899e26b64 AS build
 
-ARG DEBIAN_FRONTEND=noninteractive
+ARG CONMAN_VERSION=0.3.1
+
+WORKDIR /src
+
+RUN \
+	echo "**** install build packages ****" && \
+	apk add --no-cache build-base freeipmi-dev && \
+	echo "**** build conman ****" && \
+	curl -fsSL "https://github.com/dun/conman/releases/download/conman-${CONMAN_VERSION}/conman-${CONMAN_VERSION}.tar.xz" | \
+		tar xJf - && \
+	cd "conman-${CONMAN_VERSION}" && \
+	./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
+		--with-freeipmi && \
+	make && \
+	make install DESTDIR=/out
+
+FROM lsiobase/alpine:3.24@sha256:a57dfeed7fa7f1c4ae4586fc6ec694bd8d05e5874ed6e8cb77cc245899e26b64
 
 ENV \
 	HOME=/config \
@@ -8,17 +24,13 @@ ENV \
 
 RUN \
 	echo "**** install packages ****" && \
-	apt-get update && \
-	apt-get upgrade -y && \
-	apt-get install -y --no-install-recommends \
-		conman \
-		cron \
+	apk upgrade --no-cache && \
+	apk add --no-cache \
+		freeipmi \
 		inotify-tools \
-		logrotate && \
-	echo "**** clean up ****" && \
-	apt-get clean && \
-	apt-get autoremove && \
-	rm -rf /var/lib/apt/lists/*
+		logrotate
+
+COPY --from=build /out /
 
 COPY root /
 
