@@ -1,9 +1,29 @@
 #!/usr/bin/with-contenv bash
+#
+# Restart conmand when its config file changes, or when a configured
+# serial device is present but conmand doesn't have it open.
+#
+# conmand gives up on a serial console whose device goes away, and
+# SIGHUP doesn't reopen it, so it has to be restarted once the device
+# is back.  It also drops a console whose device is missing when it
+# starts.  An inotify watch on the device itself sees nothing when the
+# device goes away, so this watches the directories instead: udev
+# creating a device or its symlink is an event in /dev, and Puppet
+# replaces conman.conf by renaming a new file over it.  Events can be
+# missed while a restart is in progress, so the devices are also
+# checked every CHECK_INTERVAL seconds.
 
 CONFIG_FILE=/config/conman.conf
+PID_FILE=/var/run/conmand/pid
+# Seconds to let udev set a new device's owner and mode
+SETTLE=2
+# Seconds between checks when nothing happens
+CHECK_INTERVAL=60
 
 devices=()
 
+# conman.conf is sourced with these defined, to collect the console
+# devices that are files
 server () {
     :
 }
@@ -15,9 +35,7 @@ global () {
 console () {
     local dev
 
-    devices=()
-
-    while [ $# -gt 0 ]; do
+    while (( $# > 0 )); do
 	dev=
 	case ${1} in
 	    dev=*)
@@ -28,34 +46,83 @@ console () {
 		dev="${1}"
 		;;
 	esac
-	if [[ $dev == /dev* ]]; then
+	if [[ ${dev} == /* ]]; then
 	    devices+=("${dev}")
 	fi
 	shift
     done
 }
 
+restart_conman () {
+    echo "Restarting conman: ${1}"
+    s6-svc -r /run/service/conman
+}
+
+# Restart conmand if a configured device exists but conmand doesn't
+# have it open
+check_devices () {
+    local pid dev real fd
+    local -A open=()
+
+    [[ -r ${PID_FILE} ]] || return
+    pid=$(< "${PID_FILE}")
+    [[ -d /proc/${pid}/fd ]] || return
+    for fd in /proc/"${pid}"/fd/*; do
+	real=$(readlink "${fd}") && open[${real}]=1
+    done
+    for dev in "${devices[@]}"; do
+	[[ -e ${dev} ]] || continue
+	real=$(readlink -f "${dev}")
+	if [[ -z ${open[${real}]} ]]; then
+	    restart_conman "${dev} is present but not open"
+	    return
+	fi
+    done
+}
+
 sleep 5
 
 while true; do
-    echo "Parsing config file"
-    . ${CONFIG_FILE}
-    echo "Waiting for changes to ${CONFIG_FILE} ${devices[@]}"
-    inotifywait -m -s -q \
-		-e attrib,modify,move,create,delete \
-		--format '%w|%f|%e' \
-		${CONFIG_FILE} ${devices[@]} |
-	while IFS='|' read -r dir file event; do
-	    if [ "${event}" = "MODIFY" -a -L "${dir}${file}" ]; then
-		echo "Ignoring change to symlink"
-		continue
-            fi
-	    echo "Restarting conman"
-	    s6-svc -r /run/service/conman
-	    if [ "${dir}${file}" = "${CONFIG_FILE}" ]; then
-		echo "Config file changed: $CONFIG_FILE"
-            	break
-            fi
-	done
-    echo "Done"
+    devices=()
+    . "${CONFIG_FILE}"
+
+    # The directories to watch, and the names in them that matter
+    declare -A dirs=() names=()
+    dirs[${CONFIG_FILE%/*}]=1
+    names[${CONFIG_FILE}]=config
+    for dev in "${devices[@]}"; do
+	dirs[${dev%/*}]=1
+	names[${dev}]=device
+    done
+    echo "Watching ${CONFIG_FILE} ${devices[*]}"
+
+    # One event per call, so no watcher is left running on a stale
+    # list; exit status 2 is the timeout
+    while true; do
+	event=$(inotifywait -q -t "${CHECK_INTERVAL}" \
+			    -e close_write,moved_to,moved_from,create,delete,attrib \
+			    --format '%w%f|%e' "${!dirs[@]}")
+	status=$?
+	if (( status == 2 )); then
+	    check_devices
+	    continue
+	elif (( status != 0 )); then
+	    echo "inotifywait failed with status ${status}"
+	    sleep "${CHECK_INTERVAL}"
+	    break
+	fi
+	path=${event%%|*}
+	case ${names[${path}]} in
+	    config)
+		restart_conman "${CONFIG_FILE} changed (${event#*|})"
+		break
+		;;
+	    device)
+		echo "${path}: ${event#*|}"
+		sleep "${SETTLE}"
+		check_devices
+		;;
+	esac
+    done
+    unset dirs names
 done
