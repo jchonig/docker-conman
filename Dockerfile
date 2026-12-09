@@ -1,4 +1,4 @@
-FROM lsiobase/alpine:3.24@sha256:a57dfeed7fa7f1c4ae4586fc6ec694bd8d05e5874ed6e8cb77cc245899e26b64 AS build
+FROM lsiobase/alpine:3.25@sha256:76d42714c745a8f4c6592ca6f714bb82978488f57801219d264ff060b2a137c7 AS build
 
 ARG CONMAN_VERSION=0.3.1
 
@@ -16,7 +16,7 @@ RUN \
 	make && \
 	make install DESTDIR=/out
 
-FROM lsiobase/alpine:3.24@sha256:a57dfeed7fa7f1c4ae4586fc6ec694bd8d05e5874ed6e8cb77cc245899e26b64
+FROM lsiobase/alpine:3.25@sha256:76d42714c745a8f4c6592ca6f714bb82978488f57801219d264ff060b2a137c7
 
 ENV \
 	HOME=/config \
