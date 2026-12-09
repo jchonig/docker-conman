@@ -61,6 +61,10 @@ services:
   file will be installed
 - Map any serial devices into the container or mount /dev into the
   container
+- Console logs in /logs named `*.log` are rotated weekly, or when
+  they reach 5MB, and four compressed copies are kept. Log to /logs,
+  or mount the same directory at /logs and your conman.conf logdir,
+  and give each console a log name ending in `.log`.
 - conmand is restarted when /config/conman.conf changes, and when a
   console's serial device is present but conmand doesn't have it
   open. conmand gives up on a device that goes away, and drops a
