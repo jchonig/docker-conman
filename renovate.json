@@ -2,6 +2,17 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "pinDigests": true,
+  "customManagers": [
+    {
+      "description": "conman is built from source; track its GitHub releases",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": ["ARG CONMAN_VERSION=(?<currentValue>\\S+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "dun/conman",
+      "extractVersionTemplate": "^conman-(?<version>.+)$"
+    }
+  ],
   "packageRules": [
     {
       "description": "The shared workflows are tracked at @main on purpose",

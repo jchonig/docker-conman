@@ -2,6 +2,9 @@
 
 A docker container to run [dun/conman](https://github.com/dun/conman).
 
+The image is based on Alpine. Alpine doesn't package conman, so the
+image builds it from the upstream release, with FreeIPMI support.
+
 Image hosted at: `ghcr.io/jchonig/conman`
 
 ## Usage
@@ -63,13 +66,13 @@ services:
 
 - [Renovate](https://docs.renovatebot.com) opens pull requests for new
   base images (the lsiobase image is pinned by digest, so each rebuild
-  of it is a pull request) and GitHub Actions versions. CI builds
-  those pull requests but doesn't publish an image for Renovate's
-  branches.
+  of it is a pull request), new conman releases (`CONMAN_VERSION` in
+  the `Dockerfile`) and GitHub Actions versions. CI builds those pull
+  requests but doesn't publish an image for Renovate's branches.
 - The daily scheduled build only builds and pushes when the published
-  image has Ubuntu package updates; the image runs `apt-get upgrade`
-  when it is built. Run the Build and Push workflow by hand with
-  `force` to push anyway.
+  image has Alpine package updates; the image runs `apk upgrade` when
+  it is built. Run the Build and Push workflow by hand with `force` to
+  push anyway.
 - A scan runs [Trivy](https://trivy.dev) daily, and after each build
   from `main`, on the published image, and reports fixable HIGH and
   CRITICAL vulnerabilities in the repository's Security tab. The scan
