@@ -32,7 +32,7 @@ RUN \
 
 COPY --from=build /out /
 
-COPY root /
+COPY --chmod=u=rwX,go=rX root /
 
 EXPOSE 7890
 
