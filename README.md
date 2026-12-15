@@ -29,6 +29,8 @@ services:
       - PATHTO/logs:/logs
       - /dev:/dev  # Optional
       - /run/udev:/run/udev:ro  # Optional
+      # With /dev mounted on a systemd host, see Syslog below
+      - /run/systemd/journal/dev-log:/run/systemd/journal/dev-log
     expose:
       - 7890
     devices:
@@ -71,6 +73,21 @@ services:
   console whose device is missing when it starts, so this reconnects
   a USB serial adapter that is unplugged or re-enumerated. Devices are
   checked when they appear in /dev and every 60 seconds.
+
+### Syslog
+
+The base image's cron daemon (busybox crond, which runs logrotate)
+logs to syslog through `/dev/log`, and the image runs no syslog
+daemon. When the container mounts the host's /dev on a systemd host,
+`/dev/log` is the host's symlink to `/run/systemd/journal/dev-log`,
+which doesn't exist in the container. Syslog then falls back to
+`/dev/console`, and in a privileged container that is the host's
+console, which gets crond's messages every minute.
+
+Mount the journal's socket at the same path, as in the example above,
+so the symlink resolves and these messages go to the host's journal
+instead. Don't run a syslog daemon in the container when /dev is
+mounted: it would replace the host's `/dev/log` with its own socket.
 
 ## Updates and security
 
